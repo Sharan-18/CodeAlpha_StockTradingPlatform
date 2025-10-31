@@ -1,0 +1,9 @@
+*.class 
+target/ 
+*.log 
+*.csv 
+.vscode/ 
+*.iml 
+.classpath 
+.project 
+.settings/ 

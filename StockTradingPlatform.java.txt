@@ -1,0 +1,237 @@
+import java.io.FileWriter;
+import java.io.IOException;
+import java.util.*;
+
+/**
+ * StockTradingPlatform
+ * Console-based stock trading simulator using OOP concepts.
+ * Features:
+ *  - View stock market prices
+ *  - Buy/Sell stocks
+ *  - Track portfolio value, holdings, and profit/loss
+ *  - Save transactions to CSV
+ */
+public class StockTradingPlatform {
+
+    static class Stock {
+        String symbol;
+        String name;
+        double price;
+
+        Stock(String symbol, String name, double price) {
+            this.symbol = symbol;
+            this.name = name;
+            this.price = price;
+        }
+
+        void updatePrice() {
+            double change = (Math.random() - 0.5) * 5; // +/- up to 2.5%
+            price = Math.max(1, price + change);
+        }
+    }
+
+    static class PortfolioItem {
+        Stock stock;
+        int quantity;
+        double totalCost;
+
+        PortfolioItem(Stock stock, int quantity, double totalCost) {
+            this.stock = stock;
+            this.quantity = quantity;
+            this.totalCost = totalCost;
+        }
+
+        double getAveragePrice() {
+            return totalCost / quantity;
+        }
+
+        double getCurrentValue() {
+            return stock.price * quantity;
+        }
+
+        double getProfitLoss() {
+            return getCurrentValue() - totalCost;
+        }
+    }
+
+    static class Portfolio {
+        Map<String, PortfolioItem> holdings = new HashMap<>();
+
+        void buyStock(Stock stock, int qty) {
+            double cost = stock.price * qty;
+            if (holdings.containsKey(stock.symbol)) {
+                PortfolioItem item = holdings.get(stock.symbol);
+                item.totalCost += cost;
+                item.quantity += qty;
+            } else {
+                holdings.put(stock.symbol, new PortfolioItem(stock, qty, cost));
+            }
+            System.out.printf("Bought %d shares of %s at %.2f each (Total: %.2f)%n", qty, stock.symbol, stock.price, cost);
+        }
+
+        void sellStock(Stock stock, int qty) {
+            if (!holdings.containsKey(stock.symbol)) {
+                System.out.println("You don't own this stock.");
+                return;
+            }
+
+            PortfolioItem item = holdings.get(stock.symbol);
+            if (qty > item.quantity) {
+                System.out.println("Not enough shares to sell.");
+                return;
+            }
+
+            double revenue = stock.price * qty;
+            double avgPrice = item.getAveragePrice();
+            item.quantity -= qty;
+            item.totalCost -= avgPrice * qty;
+
+            System.out.printf("Sold %d shares of %s at %.2f each (Revenue: %.2f)%n", qty, stock.symbol, stock.price, revenue);
+
+            if (item.quantity == 0) {
+                holdings.remove(stock.symbol);
+            }
+        }
+
+        void printPortfolio() {
+            if (holdings.isEmpty()) {
+                System.out.println("No holdings yet.");
+                return;
+            }
+
+            System.out.println("\n=== Portfolio Summary ===");
+            double totalValue = 0, totalCost = 0;
+            for (PortfolioItem item : holdings.values()) {
+                double currentValue = item.getCurrentValue();
+                double profitLoss = item.getProfitLoss();
+                System.out.printf("%s (%s): %d shares | Avg: %.2f | Current: %.2f | Value: %.2f | P/L: %.2f%n",
+                        item.stock.name, item.stock.symbol, item.quantity,
+                        item.getAveragePrice(), item.stock.price, currentValue, profitLoss);
+                totalValue += currentValue;
+                totalCost += item.totalCost;
+            }
+            System.out.printf("\nPortfolio Value: %.2f | Total Invested: %.2f | Net P/L: %.2f%n",
+                    totalValue, totalCost, totalValue - totalCost);
+        }
+
+        void exportToCSV(String filename) {
+            try (FileWriter fw = new FileWriter(filename)) {
+                fw.write("Symbol,Name,Quantity,AvgPrice,CurrentPrice,Value,ProfitLoss\n");
+                for (PortfolioItem item : holdings.values()) {
+                    fw.write(String.format("%s,%s,%d,%.2f,%.2f,%.2f,%.2f\n",
+                            item.stock.symbol, item.stock.name, item.quantity,
+                            item.getAveragePrice(), item.stock.price,
+                            item.getCurrentValue(), item.getProfitLoss()));
+                }
+                System.out.println("Portfolio exported to " + filename);
+            } catch (IOException e) {
+                System.out.println("Error writing CSV: " + e.getMessage());
+            }
+        }
+    }
+
+    static class StockMarket {
+        List<Stock> stocks = new ArrayList<>();
+
+        StockMarket() {
+            stocks.add(new Stock("AAPL", "Apple", 170.0));
+            stocks.add(new Stock("GOOGL", "Google", 2800.0));
+            stocks.add(new Stock("TSLA", "Tesla", 720.0));
+            stocks.add(new Stock("AMZN", "Amazon", 3300.0));
+            stocks.add(new Stock("MSFT", "Microsoft", 290.0));
+        }
+
+        void updatePrices() {
+            for (Stock s : stocks) s.updatePrice();
+        }
+
+        void displayMarket() {
+            System.out.println("\n=== Market Prices ===");
+            for (Stock s : stocks) {
+                System.out.printf("%-10s %-15s Price: %.2f%n", s.symbol, s.name, s.price);
+            }
+        }
+
+        Stock getStockBySymbol(String symbol) {
+            for (Stock s : stocks) {
+                if (s.symbol.equalsIgnoreCase(symbol)) return s;
+            }
+            return null;
+        }
+    }
+
+    private final Scanner sc = new Scanner(System.in);
+    private final StockMarket market = new StockMarket();
+    private final Portfolio portfolio = new Portfolio();
+
+    public static void main(String[] args) {
+        new StockTradingPlatform().run();
+    }
+
+    void run() {
+        System.out.println("=== Welcome to Stock Trading Platform ===");
+        boolean running = true;
+        while (running) {
+            System.out.println("\nMenu:");
+            System.out.println("1. View Market Prices");
+            System.out.println("2. Buy Stock");
+            System.out.println("3. Sell Stock");
+            System.out.println("4. View Portfolio");
+            System.out.println("5. Export Portfolio to CSV");
+            System.out.println("6. Exit");
+            System.out.print("Enter choice: ");
+            int choice = readInt();
+
+            market.updatePrices(); // refresh prices slightly each time
+
+            switch (choice) {
+                case 1 -> market.displayMarket();
+                case 2 -> buyStock();
+                case 3 -> sellStock();
+                case 4 -> portfolio.printPortfolio();
+                case 5 -> portfolio.exportToCSV("portfolio.csv");
+                case 6 -> running = false;
+                default -> System.out.println("Invalid choice.");
+            }
+        }
+        System.out.println("Exiting platform. Goodbye!");
+    }
+
+    void buyStock() {
+        market.displayMarket();
+        System.out.print("Enter stock symbol to buy: ");
+        String sym = sc.nextLine().trim();
+        Stock stock = market.getStockBySymbol(sym);
+        if (stock == null) {
+            System.out.println("Invalid symbol.");
+            return;
+        }
+        System.out.print("Enter quantity: ");
+        int qty = readInt();
+        portfolio.buyStock(stock, qty);
+    }
+
+    void sellStock() {
+        portfolio.printPortfolio();
+        System.out.print("Enter stock symbol to sell: ");
+        String sym = sc.nextLine().trim();
+        Stock stock = market.getStockBySymbol(sym);
+        if (stock == null) {
+            System.out.println("Invalid symbol.");
+            return;
+        }
+        System.out.print("Enter quantity: ");
+        int qty = readInt();
+        portfolio.sellStock(stock, qty);
+    }
+
+    int readInt() {
+        while (true) {
+            try {
+                return Integer.parseInt(sc.nextLine().trim());
+            } catch (NumberFormatException e) {
+                System.out.print("Invalid input. Try again: ");
+            }
+        }
+    }
+}
